@@ -61,3 +61,53 @@ test('outbound preload records fetch and core HTTP outcomes without altering cli
   assert.ok(result.latency.p95 > 0);
   assert.doesNotMatch(JSON.stringify(result), /example\.test|private|secret/);
 });
+
+test('Python Resend adapter records HTTP rejection and transport failure without sending mail', { timeout: 10000 }, async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vps-python-out-'));
+  const socket = path.join(dir, 'stats.sock');
+  const collect = createOutboundCollector(socket);
+  const target = http.createServer((req, res) => {
+    if (req.url === '/disconnect') return req.socket.destroy();
+    res.writeHead(422); res.end();
+  });
+  t.after(() => { collect.server.close(); target.close(); fs.rmSync(dir, { recursive: true }); });
+  target.listen(0, '127.0.0.1');
+  await Promise.all([once(target, 'listening'), once(collect.server, 'listening')]);
+  const code = `
+import sys
+from urllib.error import HTTPError
+from urllib.request import Request, build_opener, ProxyHandler
+from hermes_http_telemetry import open_resend
+
+opener = build_opener(ProxyHandler({}))
+origin = 'http://127.0.0.1:' + sys.argv[1]
+try:
+    open_resend(opener, Request(origin, b'fake-only'), timeout=2)
+except HTTPError as err:
+    assert err.code == 422
+    err.close()
+else:
+    raise AssertionError('HTTPError not propagated')
+try:
+    open_resend(opener, Request(origin + '/disconnect', b'fake-only'), timeout=2)
+except OSError:
+    pass
+else:
+    raise AssertionError('transport error not propagated')
+  `;
+  const child = spawn('python3', ['-B', '-c', code, String(target.address().port)], {
+    env: { ...process.env, PYTHONPATH: path.resolve(__dirname, '../deploy'), MONITOR_OUTBOUND_SOCKET: socket },
+    stdio: ['ignore', 'ignore', 'inherit'],
+  });
+  t.after(() => child.kill());
+  assert.deepEqual(await once(child, 'exit'), [0, null]);
+  const result = collect.snapshot();
+  assert.equal(result.count, 2);
+  assert.equal(result.failures, 1);
+  assert.equal(result.status[422], 1);
+  assert.equal(result.status[0], 1);
+  assert.equal(result.services['hermes-resend-login'].count, 2);
+  assert.ok(result.services['hermes-resend-login'].meanMs > 0);
+  assert.equal(result.rejected, 0);
+  assert.doesNotMatch(JSON.stringify(result), /fake-only|127\.0\.0\.1/);
+});

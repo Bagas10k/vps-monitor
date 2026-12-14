@@ -9,7 +9,7 @@ Dashboard ringan untuk memantau CPU per core, RAM dan swap, aktivitas disk, traf
 ## Menjalankan di Linux
 
 - Gunakan Linux dengan `/proc` yang dapat dibaca dan Node.js 18.15.0 atau lebih baru pada seri LTS (minimum ini diperlukan oleh `fs.statfsSync`; pilih versi LTS yang masih didukung).
-- Server memakai modul bawaan Node.js. Tidak perlu `npm install` untuk menjalankan perintah berikut.
+- Server memakai modul bawaan Node.js. Tidak perlu `npm install` untuk menjalankan perintah berikut. Suite `npm test` memakai `python3` untuk menguji integrasi Hermes Resend Login.
 
 ```sh
 node server.js
@@ -39,7 +39,9 @@ Atur `MONITOR_HTTP_LOG` ke path yang sama di unit systemd monitor (`Environment=
 
 Monitor juga dapat menerima metrik dari Node.js 22/26 melalui socket Unix privat. Buat direktori runtime mode `700` milik pengguna yang menjalankan monitor dan aplikasi; atur `MONITOR_OUTBOUND_SOCKET` ke path absolut socket di direktori tersebut pada monitor dan aplikasi. Pada unit systemd monitor, `RuntimeDirectory=vps-monitor-traffic` dan `RuntimeDirectoryMode=0700` bisa membuat direktori `/run/user/<uid>/vps-monitor-traffic`. Gunakan path socket yang sama pada setiap layanan. Untuk setiap aplikasi, tetapkan `MONITOR_OUTBOUND_APP` (`vps-monitor`, `jajan-dashboard`, atau `9router`) dan tambahkan `--require=/path/ke/vps-monitor/outbound-http.js` ke `NODE_OPTIONS` yang sudah ada. Uji diagnostik pada versi Node yang digunakan sebelum mengaktifkan di produksi.
 
-Dashboard menunjukkan 60 detik percobaan yang selesai, status HTTP, kegagalan jaringan/pembatalan, serta latensi sampai body selesai atau koneksi gagal. Status HTTP dapat tersedia sekaligus dengan error jaringan jika body terputus setelah header diterima. Loopback dikecualikan berdasarkan hostname tujuan request. Preload mencakup `node:http`, `node:https`, serta `fetch`/Undici yang menerbitkan channel diagnostik; proses non-Node, browser terpisah, dan klien HTTP lain tidak otomatis tercakup. Tidak ada perubahan rute, intersepsi TLS, atau pencatatan URL, header, isi body, maupun pesan error. Jika socket tidak tersedia, aplikasi tetap berjalan; metrik yang tidak terkirim dibuang dan penghitung kehilangan dilaporkan saat koneksi kembali. Data agregat keluar berada di memori.
+Dashboard menunjukkan 60 detik percobaan yang selesai, status HTTP, kegagalan jaringan/pembatalan, serta latensi. Pada Node, latensi diukur sampai body selesai atau koneksi gagal; jika body terputus setelah header diterima, status HTTP dan error jaringan dapat tercatat bersamaan. Preload mencakup `node:http`, `node:https`, serta `fetch`/Undici yang menerbitkan channel diagnostik; loopback dikecualikan berdasarkan hostname. Tidak ada perubahan rute, intersepsi TLS, atau pencatatan URL, header, isi body, maupun pesan error. Jika socket tidak tersedia, aplikasi tetap berjalan; metrik yang tidak terkirim dibuang. Klien Node melaporkan jumlah sampel yang hilang saat terhubung kembali. Data agregat keluar berada di memori.
+
+Hermes Resend Login memakai Python dan memanggil Resend langsung. Pada `server.py` plugin, tambahkan `from hermes_http_telemetry import open_resend`, lalu ganti `opener.open(request, timeout=12)` di fungsi `send` dengan `open_resend(opener, request, timeout=12)`. Atur `PYTHONPATH` unit agar mencakup direktori `deploy/` dan `MONITOR_OUTBOUND_SOCKET` ke socket yang sama. Integrasi mencatat satu percobaan per POST, termasuk retry, dan mengukur latensi sampai header respons atau kegagalan koneksi karena Hermes tidak membaca body. Klien Python terhubung hanya saat mengirim metrik, jadi baris Hermes tampil ketika ada percobaan dalam jendela 60 detik. Proses Python lain dan browser terpisah tidak otomatis tercakup.
 
 ## Keamanan
 

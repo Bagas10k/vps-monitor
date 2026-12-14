@@ -8,7 +8,7 @@ const WINDOW = 60;
 const MAX_READ = 256 * 1024; // Per polling, including rotation.
 const MAX_LINE = 4096;
 const SERVICES = ['studio', 'chat', 'review', 'monitor', 'audit', 'dashboard', 'other'];
-const APPLICATIONS = ['vps-monitor', 'jajan-dashboard', '9router', 'probe'];
+const APPLICATIONS = ['vps-monitor', 'jajan-dashboard', '9router', 'hermes-resend-login', 'probe'];
 const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'CONNECT', 'TRACE'];
 const LATENCY = [5, 10, 25, 50, 100, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 5000, 10000, 30000, 60000, Infinity];
 

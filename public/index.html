@@ -107,7 +107,7 @@
       <thead><tr><th>Aplikasi</th><th>Request</th><th>4xx / 5xx</th><th>Gagal jaringan / batal</th><th>Latensi rata-rata</th></tr></thead>
       <tbody id="outbound-apps"></tbody>
     </table></div>
-    <p class="sub">Mencakup klien HTTP Node yang terinstrumentasi. Loopback dikecualikan. Redirect dan percobaan ulang dapat dihitung sebagai request tersendiri.</p>
+    <p class="sub">Mencakup klien Node yang terinstrumentasi dan percobaan kirim Hermes Resend Login. Latensi Hermes diukur sampai header respons atau kegagalan koneksi. Percobaan ulang dihitung terpisah.</p>
   </section>
 
   <section class="p span12" aria-labelledby="h-net-details">
@@ -153,6 +153,6 @@
 </main>
 
 <footer class="foot" id="foot">CPU % proses = persen dari total seluruh core.</footer>
-<script src="/monitor/app.js?v=7" defer></script>
+<script src="/monitor/app.js?v=8" defer></script>
 </body>
 </html>

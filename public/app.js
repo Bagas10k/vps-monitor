@@ -148,7 +148,7 @@ const millis = (n) => n == null ? '—' : `${numeric(n)} ms`;
 const byteRate = (n) => n == null ? '—' : fr(n);
 const pair = (a, b, format) => `${format(a)} / ${format(b)}`;
 const HTTP_SERVICES = { studio: 'Studio', chat: 'Studio Tanya', review: 'Carousel Review', monitor: 'VPS Monitor', audit: 'Audit', dashboard: 'Dashboard', other: 'Lainnya' };
-const OUTBOUND_APPS = { 'vps-monitor': 'VPS Monitor', 'jajan-dashboard': 'Dashboard Jajan', '9router': '9Router', probe: 'Uji dari VPS' };
+const OUTBOUND_APPS = { 'vps-monitor': 'VPS Monitor', 'jajan-dashboard': 'Dashboard Jajan', '9router': '9Router', 'hermes-resend-login': 'Hermes Resend Login', probe: 'Uji dari VPS' };
 const HTTP_STATE = {
   disabled: 'Sumber log HTTP belum dikonfigurasi.', waiting: 'Menunggu file log proxy…',
   unavailable: 'Log proxy tidak dapat dibaca.', lagging: 'Pembacaan log tertinggal; angka belum lengkap.',
