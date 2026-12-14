@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0C0D11">
 <title>VPS Telemetry</title>
 <link rel="preload" href="/monitor/fonts/JetBrainsMono-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/monitor/style.css?v=4">
+<link rel="stylesheet" href="/monitor/style.css?v=6">
 </head>
 <body>
 <header class="top">
@@ -61,18 +61,58 @@
   </section>
 
   <section class="p span4" aria-labelledby="h-net">
-    <h2 class="lbl" id="h-net"><span>05 · Network</span><b id="iface"></b></h2>
+    <h2 class="lbl" id="h-net"><span>05 · Trafik jaringan</span><b id="iface"></b></h2>
     <div class="pair">
       <p><span class="k">Masuk</span><span class="big mid" id="rx">-</span></p>
       <p class="amber"><span class="k">Keluar</span><span class="big mid" id="tx">-</span></p>
     </div>
     <canvas id="net" class="mini" aria-hidden="true"></canvas>
-    <p class="sub">garis tegas = masuk · garis putus = keluar</p>
+    <p class="sub" id="net-scope">Grafik interface rute default · garis tegas = masuk · garis putus = keluar</p>
+  </section>
+
+  <section class="p span8" aria-labelledby="h-http">
+    <h2 class="lbl" id="h-http"><span>06 · Request HTTP</span><b>60 detik terakhir</b></h2>
+    <p class="sub" id="http-state">Menunggu data proxy…</p>
+    <div class="pair">
+      <p><span class="k">Respons selesai</span><span class="big mid" id="http-count">—</span></p>
+      <p class="amber"><span class="k">Latensi p95 (estimasi)</span><span class="big mid" id="http-p95">—</span></p>
+    </div>
+    <canvas id="http-wave" class="mini" aria-hidden="true"></canvas>
+    <div class="axis" aria-hidden="true"><span>-60 dtk</span><span>respons per detik</span><span>sekarang</span></div>
+    <dl class="kv">
+      <div><dt>Body masuk / keluar</dt><dd id="http-bytes">—</dd></div>
+      <div><dt>Latensi rata-rata / maks.</dt><dd id="http-latency">—</dd></div>
+      <div><dt>Status respons</dt><dd id="http-status" class="traffic-breakdown">—</dd></div>
+      <div><dt>Metode HTTP</dt><dd id="http-methods" class="traffic-breakdown">—</dd></div>
+    </dl>
+    <div class="tw traffic-table"><table aria-label="HTTP per kategori layanan">
+      <thead><tr><th>Layanan</th><th>Respons</th><th>5xx</th><th>Body masuk</th><th>Body keluar</th></tr></thead>
+      <tbody id="http-services"></tbody>
+    </table></div>
+    <p class="sub">Dilihat dari proxy ini; tidak mencakup HTTP yang keluar dari aplikasi VPS atau trafik yang dilayani cache sebelum proxy.</p>
+  </section>
+
+  <section class="p span12" aria-labelledby="h-net-details">
+    <h2 class="lbl" id="h-net-details"><span>07 · Koneksi &amp; interface</span><b>sampel 1 dtk</b></h2>
+    <dl class="kv">
+      <div><dt>TCP tercatat tersambung (termasuk CLOSE-WAIT)</dt><dd id="tcp-established">—</dd></div>
+      <div><dt>TCP buka masuk / keluar</dt><dd id="tcp-open">—</dd></div>
+      <div><dt>TCP gagal buka / reset / retransmisi</dt><dd id="tcp-errors">—</dd></div>
+      <div><dt>UDP IPv4 masuk / keluar / port tak terbuka / error</dt><dd id="udp-ipv4">—</dd></div>
+      <div><dt>UDP IPv4 error buffer terima / kirim</dt><dd id="udp-buffer-ipv4">—</dd></div>
+      <div><dt>UDP IPv6 masuk / keluar / port tak terbuka / error</dt><dd id="udp-ipv6">—</dd></div>
+      <div><dt>UDP IPv6 error buffer terima / kirim</dt><dd id="udp-buffer-ipv6">—</dd></div>
+    </dl>
+    <div class="tw traffic-table"><table aria-label="Trafik per interface">
+      <thead><tr><th>Interface</th><th>Masuk</th><th>Keluar</th><th>Paket masuk / keluar</th><th>Drop masuk / keluar</th><th>Error masuk / keluar</th><th>Total masuk / keluar</th></tr></thead>
+      <tbody id="net-interfaces"></tbody>
+    </table></div>
+    <p class="sub">Data kernel pada namespace monitor. Jangan jumlahkan interface: paket yang sama dapat melewati interface fisik dan virtual.</p>
   </section>
 
   <section class="p span8" aria-labelledby="h-proc">
     <div class="lbl-row">
-      <h2 class="lbl" id="h-proc"><span>06 · Proses paling berat</span></h2>
+      <h2 class="lbl" id="h-proc"><span>08 · Proses paling berat</span></h2>
       <div class="seg" id="seg" data-v="cpu" role="group" aria-label="Urutkan proses">
         <span class="thumb" aria-hidden="true"></span>
         <button type="button" data-v="cpu" aria-pressed="true">CPU</button>
@@ -86,7 +126,7 @@
   </section>
 
   <section class="p span4" aria-labelledby="h-grp">
-    <h2 class="lbl" id="h-grp"><span>07 · Aplikasi paling berat</span></h2>
+    <h2 class="lbl" id="h-grp"><span>09 · Aplikasi paling berat</span></h2>
     <div class="tw"><table>
       <thead><tr><th>Aplikasi</th><th class="n c2">Proses</th><th class="n">CPU %</th><th class="n">RAM</th></tr></thead>
       <tbody id="tb-groups"></tbody>
@@ -95,6 +135,6 @@
 </main>
 
 <footer class="foot" id="foot">CPU % proses = persen dari total seluruh core.</footer>
-<script src="/monitor/app.js?v=4" defer></script>
+<script src="/monitor/app.js?v=6" defer></script>
 </body>
 </html>

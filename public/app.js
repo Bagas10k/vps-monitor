@@ -122,8 +122,11 @@ function onSample(s) {
 
   // Network
   $('iface').textContent = s.net.iface || '';
-  $('rx').textContent = fr(avg(3));
-  $('tx').textContent = fr(avg(4));
+  $('rx').textContent = s.net.iface ? fr(avg(3)) : '—';
+  $('tx').textContent = s.net.iface ? fr(avg(4)) : '—';
+  $('net-scope').textContent = s.net.iface ? 'Grafik interface rute default · garis tegas = masuk · garis putus = keluar' : 'Interface rute default tidak tersedia.';
+  if (s.net.details) renderNetwork(s.net);
+  if (s.http) renderHttp(s.http);
 
   if (s.procs) {
     procs = s.procs;
@@ -135,6 +138,81 @@ function onSample(s) {
   }
   if (s.diag) renderDiag(s.diag);
   if (RM.matches) draw(); else kick();
+}
+
+const number = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
+const numeric = (n) => n == null ? '—' : number.format(n);
+const perSecond = (n) => n == null ? '—' : `${numeric(n)}/s`;
+const millis = (n) => n == null ? '—' : `${numeric(n)} ms`;
+const byteRate = (n) => n == null ? '—' : fr(n);
+const pair = (a, b, format) => `${format(a)} / ${format(b)}`;
+const HTTP_SERVICES = { studio: 'Studio', chat: 'Studio Tanya', review: 'Carousel Review', monitor: 'VPS Monitor', audit: 'Audit', dashboard: 'Dashboard', other: 'Lainnya' };
+const HTTP_STATE = {
+  disabled: 'Sumber log HTTP belum dikonfigurasi.', waiting: 'Menunggu file log proxy…',
+  unavailable: 'Log proxy tidak dapat dibaca.', lagging: 'Pembacaan log tertinggal; angka belum lengkap.',
+  ready: 'Log proxy terbaca.',
+};
+let httpSeries = [];
+new ResizeObserver(() => drawHttp(httpSeries)).observe($('http-wave'));
+
+function renderNetwork(net) {
+  const { tcp, udp, interfaces } = net.details;
+  $('tcp-established').textContent = numeric(tcp?.established);
+  $('tcp-open').textContent = pair(tcp?.PassiveOpens, tcp?.ActiveOpens, perSecond);
+  $('tcp-errors').textContent = [tcp?.AttemptFails, tcp?.EstabResets, tcp?.RetransSegs].map(perSecond).join(' / ');
+  for (const version of ['ipv4', 'ipv6']) {
+    const u = udp[version];
+    $(`udp-${version}`).textContent = [u.InDatagrams, u.OutDatagrams, u.NoPorts, u.InErrors].map(perSecond).join(' / ');
+    $(`udp-buffer-${version}`).textContent = pair(u.RcvbufErrors, u.SndbufErrors, perSecond);
+  }
+  trafficRows('net-interfaces', interfaces.map((v) => [
+    v.name, byteRate(v.rx), byteRate(v.tx), pair(v.rxPackets, v.txPackets, perSecond),
+    pair(v.rxDrops, v.txDrops, perSecond), pair(v.rxErrors, v.txErrors, perSecond), pair(v.rxTotal, v.txTotal, fb),
+  ]));
+}
+
+function trafficRows(id, rows) {
+  $(id).replaceChildren(...rows.map((values) => {
+    const tr = document.createElement('tr');
+    for (const value of values) {
+      const td = document.createElement('td');
+      td.textContent = value;
+      tr.append(td);
+    }
+    return tr;
+  }));
+}
+
+function renderHttp(http) {
+  const hasData = http.state === 'ready' || http.count > 0;
+  const coverage = http.state === 'ready' && http.coverage < 60 ? ` · mulai ${Math.floor(http.coverage)} dtk lalu` : '';
+  const rejected = http.rejected ? ` · ${numeric(http.rejected)} baris diabaikan sejak mulai` : '';
+  $('http-state').textContent = HTTP_STATE[http.state] + coverage + rejected;
+  $('http-count').textContent = hasData ? numeric(http.count) : '—';
+  $('http-p95').textContent = millis(http.latency?.p95);
+  $('http-latency').textContent = pair(http.latency?.mean, http.latency?.max, millis);
+  $('http-bytes').textContent = hasData ? pair(http.rx, http.tx, fb) : '—';
+  for (const field of ['status', 'methods']) {
+    $(`http-${field}`).textContent = Object.entries(http[field]).map(([key, count]) => `${key || '—'}: ${numeric(count)}`).join(' · ') || '—';
+  }
+  const services = Object.entries(http.services).sort(([, a], [, b]) => b.count - a.count);
+  trafficRows('http-services', services.map(([key, v]) => [HTTP_SERVICES[key], numeric(v.count), numeric(v.errors), fb(v.rx), fb(v.tx)]));
+  httpSeries = http.series;
+  drawHttp(httpSeries);
+}
+
+function drawHttp(series) {
+  if (!series.length) return;
+  const a = fit($('http-wave'));
+  if (!a) return;
+  const { g, w, h } = a;
+  const width = w / series.length, max = Math.max(1, ...series);
+  g.fillStyle = C.amber;
+  series.forEach((count, i) => {
+    if (count == null) return;
+    const height = 1 + count / max * (h - 1);
+    g.fillRect(i * width, h - height, Math.max(1, width - 1), height);
+  });
 }
 
 function renderUsage(list) {

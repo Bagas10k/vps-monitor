@@ -1,0 +1,48 @@
+# Import inside the monitored site: import /path/caddy-traffic.caddy /private/dir/http.jsonl
+log {
+	output file {args[0]} {
+		mode 0600
+		roll_size 10MiB
+		roll_keep 2
+		roll_keep_for 24h
+	}
+	format filter {
+		wrap json
+		fields {
+			request delete
+			resp_headers delete
+			user_id delete
+		}
+	}
+}
+
+# Long-lived monitor subscriptions would distort normal request latency.
+@monitorStream path /monitor/stream
+log_skip @monitorStream
+
+map {http.request.orig_uri.path} {monitor_service} {
+	~^/monitor(/|$) monitor
+	~^/audit(/|$) audit
+	~^/api/tanya(/|$) chat
+	~^/studio/carousel-review(/|$) review
+	~^/studio(/|$) studio
+	~^/$ studio
+	~^/(ai|layanan|harga|karya|proses|kontak|assets|vendor)(/|$) studio
+	~^/(hero\.css|hero\.js|motion\.css|motion\.js|stickers\.css|stickers\.js|dongle\.js)$ studio
+	~^/dashboard(/|$) dashboard
+	default other
+}
+map {http.request.method} {monitor_method} {
+	GET GET
+	HEAD HEAD
+	POST POST
+	PUT PUT
+	PATCH PATCH
+	DELETE DELETE
+	OPTIONS OPTIONS
+	CONNECT CONNECT
+	TRACE TRACE
+	default OTHER
+}
+log_append method {monitor_method}
+log_append service {monitor_service}

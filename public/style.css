@@ -93,6 +93,11 @@ canvas.mini { width: 100%; height: 56px; display: block; border-bottom: 1px soli
 
 /* network */
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.span12 { grid-column: 1 / -1; }
+.traffic-table table { table-layout: auto; min-width: 480px; }
+.traffic-table :is(th, td):not(:first-child) { text-align: right; }
+.traffic-table td { overflow: visible; }
+.traffic-breakdown { overflow-wrap: anywhere; }
 
 /* segmented control kustom: thumb bergeser (transform), tombol semantik aria-pressed */
 .seg { position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line2); padding: 2px; }

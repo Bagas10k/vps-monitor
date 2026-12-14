@@ -6,6 +6,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
+const { createNetworkSampler } = require('./network-traffic');
+const { createHttpTraffic } = require('./http-traffic');
 
 const PORT = Number(process.env.PORT || 3091);
 const HOST = '127.0.0.1';
@@ -120,29 +122,11 @@ function sampleDiskIo(dt) {
   return out;
 }
 
-// ---------- Network (interface default route) ----------
-function defaultIface() {
-  for (const l of (read('/proc/net/route') || '').split('\n').slice(1)) {
-    const f = l.split('\t');
-    if (f[1] === '00000000') return f[0];
-  }
-  return null;
-}
-let iface = defaultIface();
-let prevNet = null;
-function sampleNet(dt) {
-  let rx = 0, tx = 0;
-  for (const l of (read('/proc/net/dev') || '').split('\n').slice(2)) {
-    const [name, rest] = l.split(':');
-    if (!rest || name.trim() !== iface) continue;
-    const f = rest.trim().split(/\s+/).map(Number);
-    rx = f[0]; tx = f[8];
-  }
-  let out = { iface, rx: 0, tx: 0 };
-  if (prevNet && dt > 0) out = { iface, rx: Math.max(0, (rx - prevNet.rx) / dt), tx: Math.max(0, (tx - prevNet.tx) / dt) };
-  prevNet = { rx, tx };
-  return out;
-}
+// ---------- Network dan HTTP ----------
+const sampleNet = createNetworkSampler(read);
+const httpTraffic = createHttpTraffic(process.env.MONITOR_HTTP_LOG);
+httpTraffic.poll();
+setInterval(httpTraffic.poll, 1000).unref();
 
 // ---------- Proses ----------
 const SECRET_RE = /((?:--?|\b)(?:token|api[-_]?key|key|secret|password|passwd|pass|auth)[-_a-z]*[= ])(\S+)/gi;
@@ -279,10 +263,11 @@ function tick() {
     cpu: sampleCpu(cpuFast),
     mem: sampleMem(),
     disk: { ...sampleDiskIo(dt), usage: diskUsage },
-    net: sampleNet(dt),
+    net: sampleNet(now, dt, slow),
   };
   if (!clients.size) lastProcAt = 0;
   if (slow) { // payload proses + diagnosa hanya 1x per detik agar SSE tetap ringan
+    s.http = httpTraffic.snapshot();
     if (clients.size) lastProcs = s.procs = sampleProcs();
     s.diag = diagnose({ ...s, cpu: sampleCpu(cpuSlow), procs: lastProcs });
   }
@@ -296,7 +281,6 @@ function tick() {
   }
 }
 setInterval(tick, TICK_MS);
-setInterval(() => { iface = defaultIface() || iface; }, 60000).unref();
 tick();
 
 // ---------- HTTP ----------

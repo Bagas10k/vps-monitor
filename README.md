@@ -15,11 +15,25 @@ Dashboard ringan untuk memantau CPU per core, RAM dan swap, aktivitas disk, traf
 node server.js
 ```
 
-Buka <http://127.0.0.1:3091/monitor/>. Port dapat diganti, misalnya `PORT=3092 node server.js`; alamat tetap `127.0.0.1`. Jalankan `npm test` untuk memeriksa sintaks JavaScript tanpa menyalakan server.
+Buka <http://127.0.0.1:3091/monitor/>. Port dapat diganti, misalnya `PORT=3092 node server.js`; alamat tetap `127.0.0.1`. Jalankan `npm test` untuk memeriksa sintaks JavaScript dan menguji kolektor trafik.
 
 ## Aliran data
 
 UI membuka **Server-Sent Events (SSE)** di `/monitor/stream`. Event `hello` membawa metadata host dan riwayat awal. Setelah itu server mengirim sampel sekitar setiap 100 ms; daftar proses dan diagnosis diperbarui sekitar setiap satu detik. Riwayat disimpan di memori, bukan di disk. `/monitor/healthz` menyediakan pemeriksaan kesehatan lokal.
+
+### Trafik masuk dan keluar
+
+- **Jaringan Linux:** grafik masuk/keluar memakai interface rute default (IPv4, fallback IPv6). Tabel menampilkan byte/detik, paket, error, drop dan total byte sejak counter interface dibuat. Loopback, bridge, dan tunnel ditampilkan terpisah; menjumlahkannya bisa menghitung paket yang sama lebih dari sekali.
+- **TCP/UDP:** dashboard menampilkan pembukaan TCP pasif (masuk) dan aktif (keluar), koneksi tersambung termasuk CLOSE-WAIT, gagal buka, reset, retransmisi, serta datagram dan error UDP IPv4/IPv6. Ini counter namespace jaringan monitor, termasuk loopback. Satu koneksi bisa membawa banyak request, terutama HTTP/2 atau tunnel; angka TCP bukan jumlah request HTTP.
+- **HTTP di Caddy:** jumlah respons selesai per detik selama 60 detik, metode, status, body masuk/keluar, latensi rata-rata/p95/maksimum, dan ringkasan per layanan. Ukuran body tidak mencakup header/TLS, p95 diestimasi dengan histogram, dan durasi dihitung dari sisi Caddy. Collector mulai dari ujung file saat startup; dashboard menandai pemanasan, log yang belum ada, dan pembacaan yang tertinggal. Agregat ini tidak mencakup HTTP keluar dari aplikasi VPS, layanan yang melewati proxy lain, maupun respons yang selesai di cache Cloudflare. Stream SSE monitor tidak dihitung.
+
+Untuk mengaktifkan HTTP di produksi, buat direktori log privat yang dapat ditulis Caddy dan dibaca monitor (misalnya `~/.local/state/vps-monitor/http`, mode `700` jika keduanya berjalan sebagai pengguna yang sama). Tambahkan import berikut **di dalam blok site** pada Caddyfile, memakai path absolut:
+
+```caddyfile
+import /path/ke/vps-monitor/deploy/caddy-traffic.caddy /path/privat/http.jsonl
+```
+
+Atur `MONITOR_HTTP_LOG` ke path yang sama di unit systemd monitor (`Environment=MONITOR_HTTP_LOG=/path/privat/http.jsonl`). Validasi Caddyfile sebelum menerapkan, jalankan `systemctl --user daemon-reload` jika unit berubah, dan restart kedua layanan. Snippet merotasi file ukuran 10 MiB, dengan maksimal dua arsip dan batas umur 24 jam saat pembersihan rotasi. Log ini menyimpan kategori tetap dan metrik agregasi; URL/query, alamat IP, header/cookie, dan isi body tidak disimpan di log ini. Rute layanan disesuaikan di blok `map` jika konfigurasi routing berubah.
 
 ## Keamanan
 
