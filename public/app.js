@@ -127,6 +127,7 @@ function onSample(s) {
   $('net-scope').textContent = s.net.iface ? 'Grafik interface rute default · garis tegas = masuk · garis putus = keluar' : 'Interface rute default tidak tersedia.';
   if (s.net.details) renderNetwork(s.net);
   if (s.http) renderHttp(s.http);
+  if (s.outbound) renderOutbound(s.outbound);
 
   if (s.procs) {
     procs = s.procs;
@@ -147,6 +148,7 @@ const millis = (n) => n == null ? '—' : `${numeric(n)} ms`;
 const byteRate = (n) => n == null ? '—' : fr(n);
 const pair = (a, b, format) => `${format(a)} / ${format(b)}`;
 const HTTP_SERVICES = { studio: 'Studio', chat: 'Studio Tanya', review: 'Carousel Review', monitor: 'VPS Monitor', audit: 'Audit', dashboard: 'Dashboard', other: 'Lainnya' };
+const OUTBOUND_APPS = { 'vps-monitor': 'VPS Monitor', 'jajan-dashboard': 'Dashboard Jajan', '9router': '9Router', probe: 'Uji dari VPS' };
 const HTTP_STATE = {
   disabled: 'Sumber log HTTP belum dikonfigurasi.', waiting: 'Menunggu file log proxy…',
   unavailable: 'Log proxy tidak dapat dibaca.', lagging: 'Pembacaan log tertinggal; angka belum lengkap.',
@@ -199,6 +201,22 @@ function renderHttp(http) {
   trafficRows('http-services', services.map(([key, v]) => [HTTP_SERVICES[key], numeric(v.count), numeric(v.errors), fb(v.rx), fb(v.tx)]));
   httpSeries = http.series;
   drawHttp(httpSeries);
+}
+
+function renderOutbound(http) {
+  const states = { disabled: 'Belum dikonfigurasi.', waiting: 'Menunggu aplikasi terhubung.', unavailable: 'Kolektor lokal tidak tersedia.', ready: 'Aplikasi terhubung:' };
+  const apps = http.applications.map((app) => OUTBOUND_APPS[app]);
+  const losses = http.dropped || http.rejected ? ` · ${numeric(http.dropped + http.rejected)} sampel tidak tercatat sejak kolektor mulai` : '';
+  $('outbound-state').textContent = states[http.state] + (apps.length ? ' ' + apps.join(', ') : '') + losses;
+  $('outbound-count').textContent = http.state === 'ready' || http.count ? pair(http.count, http.failures || 0, numeric) : '—';
+  $('outbound-p95').textContent = millis(http.latency?.p95);
+  $('outbound-latency').textContent = pair(http.latency?.mean, http.latency?.max, millis);
+  $('outbound-status').textContent = Object.entries(http.status).map(([status, count]) => `${status === '0' ? 'Tanpa respons' : status}: ${numeric(count)}`).join(' · ') || '—';
+  const known = new Set([...http.applications, ...Object.keys(http.services)]);
+  trafficRows('outbound-apps', [...known].map((key) => {
+    const v = http.services[key];
+    return [OUTBOUND_APPS[key] || key, numeric(v?.count || 0), pair(v?.clientErrors || 0, v?.errors || 0, numeric), numeric(v?.failures || 0), millis(v?.meanMs)];
+  }));
 }
 
 function drawHttp(series) {

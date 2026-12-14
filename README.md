@@ -35,6 +35,12 @@ import /path/ke/vps-monitor/deploy/caddy-traffic.caddy /path/privat/http.jsonl
 
 Atur `MONITOR_HTTP_LOG` ke path yang sama di unit systemd monitor (`Environment=MONITOR_HTTP_LOG=/path/privat/http.jsonl`). Validasi Caddyfile sebelum menerapkan, jalankan `systemctl --user daemon-reload` jika unit berubah, dan restart kedua layanan. Snippet merotasi file ukuran 10 MiB, dengan maksimal dua arsip dan batas umur 24 jam saat pembersihan rotasi. Log ini menyimpan kategori tetap dan metrik agregasi; URL/query, alamat IP, header/cookie, dan isi body tidak disimpan di log ini. Rute layanan disesuaikan di blok `map` jika konfigurasi routing berubah.
 
+#### HTTP keluar dari aplikasi VPS
+
+Monitor juga dapat menerima metrik dari Node.js 22/26 melalui socket Unix privat. Buat direktori runtime mode `700` milik pengguna yang menjalankan monitor dan aplikasi; atur `MONITOR_OUTBOUND_SOCKET` ke path absolut socket di direktori tersebut pada monitor dan aplikasi. Pada unit systemd monitor, `RuntimeDirectory=vps-monitor-traffic` dan `RuntimeDirectoryMode=0700` bisa membuat direktori `/run/user/<uid>/vps-monitor-traffic`. Gunakan path socket yang sama pada setiap layanan. Untuk setiap aplikasi, tetapkan `MONITOR_OUTBOUND_APP` (`vps-monitor`, `jajan-dashboard`, atau `9router`) dan tambahkan `--require=/path/ke/vps-monitor/outbound-http.js` ke `NODE_OPTIONS` yang sudah ada. Uji diagnostik pada versi Node yang digunakan sebelum mengaktifkan di produksi.
+
+Dashboard menunjukkan 60 detik percobaan yang selesai, status HTTP, kegagalan jaringan/pembatalan, serta latensi sampai body selesai atau koneksi gagal. Status HTTP dapat tersedia sekaligus dengan error jaringan jika body terputus setelah header diterima. Loopback dikecualikan berdasarkan hostname tujuan request. Preload mencakup `node:http`, `node:https`, serta `fetch`/Undici yang menerbitkan channel diagnostik; proses non-Node, browser terpisah, dan klien HTTP lain tidak otomatis tercakup. Tidak ada perubahan rute, intersepsi TLS, atau pencatatan URL, header, isi body, maupun pesan error. Jika socket tidak tersedia, aplikasi tetap berjalan; metrik yang tidak terkirim dibuang dan penghitung kehilangan dilaporkan saat koneksi kembali. Data agregat keluar berada di memori.
+
 ## Keamanan
 
 Aplikasi **tidak menyediakan autentikasi**. Jangan mengeksposnya langsung ke internet. Stream memuat metadata host dan rincian proses, termasuk pengguna, argumen perintah, dan nama layanan. Penyaringan argumen berbasis pola tidak menjamin semua rahasia terhapus.

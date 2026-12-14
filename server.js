@@ -8,6 +8,7 @@ const path = require('path');
 const { execFile } = require('child_process');
 const { createNetworkSampler } = require('./network-traffic');
 const { createHttpTraffic } = require('./http-traffic');
+const { createOutboundCollector } = require('./outbound-collector');
 
 const PORT = Number(process.env.PORT || 3091);
 const HOST = '127.0.0.1';
@@ -125,6 +126,7 @@ function sampleDiskIo(dt) {
 // ---------- Network dan HTTP ----------
 const sampleNet = createNetworkSampler(read);
 const httpTraffic = createHttpTraffic(process.env.MONITOR_HTTP_LOG);
+const outbound = createOutboundCollector(process.env.MONITOR_OUTBOUND_SOCKET);
 httpTraffic.poll();
 setInterval(httpTraffic.poll, 1000).unref();
 
@@ -268,6 +270,7 @@ function tick() {
   if (!clients.size) lastProcAt = 0;
   if (slow) { // payload proses + diagnosa hanya 1x per detik agar SSE tetap ringan
     s.http = httpTraffic.snapshot();
+    s.outbound = outbound.snapshot();
     if (clients.size) lastProcs = s.procs = sampleProcs();
     s.diag = diagnose({ ...s, cpu: sampleCpu(cpuSlow), procs: lastProcs });
   }
